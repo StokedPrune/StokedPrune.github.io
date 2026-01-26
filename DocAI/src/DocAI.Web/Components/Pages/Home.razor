@@ -1,0 +1,87 @@
+﻿@page "/"
+
+<PageTitle>DocAI - Document Intelligence</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-8">
+    <MudGrid Justify="Justify.Center">
+        <MudItem xs="12" sm="10" md="8">
+            <MudPaper Class="pa-8" Elevation="3">
+                <MudStack Spacing="4" AlignItems="AlignItems.Center">
+                    <MudIcon Icon="@Icons.Material.Filled.AutoAwesome" Size="Size.Large" Color="Color.Primary" />
+                    <MudText Typo="Typo.h3" Align="Align.Center" Color="Color.Primary">
+                        Welcome to DocAI
+                    </MudText>
+                    <MudText Typo="Typo.h6" Align="Align.Center" Color="Color.Secondary">
+                        Intelligent Document Q&A powered by Azure OpenAI
+                    </MudText>
+                    <MudDivider Class="my-4" />
+                    <MudText Typo="Typo.body1" Align="Align.Center">
+                        Upload your PDF and TXT documents, then ask questions about their content.
+                        Our AI-powered system uses Retrieval-Augmented Generation (RAG) to provide
+                        accurate answers based on your documents.
+                    </MudText>
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="10" md="8">
+            <MudGrid Spacing="4">
+                <MudItem xs="12" sm="6">
+                    <MudCard Elevation="2" Class="h-100">
+                        <MudCardHeader>
+                            <CardHeaderAvatar>
+                                <MudIcon Icon="@Icons.Material.Filled.Upload" Color="Color.Primary" />
+                            </CardHeaderAvatar>
+                            <CardHeaderContent>
+                                <MudText Typo="Typo.h6">Upload Documents</MudText>
+                            </CardHeaderContent>
+                        </MudCardHeader>
+                        <MudCardContent>
+                            <MudText>
+                                Upload your PDF and TXT files to get started. Documents are processed
+                                and indexed for intelligent search.
+                            </MudText>
+                        </MudCardContent>
+                        <MudCardActions>
+                            <MudButton Href="documents" Color="Color.Primary" Variant="Variant.Text">
+                                Go to Documents
+                            </MudButton>
+                        </MudCardActions>
+                    </MudCard>
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <MudCard Elevation="2" Class="h-100">
+                        <MudCardHeader>
+                            <CardHeaderAvatar>
+                                <MudIcon Icon="@Icons.Material.Filled.Chat" Color="Color.Primary" />
+                            </CardHeaderAvatar>
+                            <CardHeaderContent>
+                                <MudText Typo="Typo.h6">Chat with Documents</MudText>
+                            </CardHeaderContent>
+                        </MudCardHeader>
+                        <MudCardContent>
+                            <MudText>
+                                Ask questions about your uploaded documents. Get AI-powered answers
+                                with source citations.
+                            </MudText>
+                        </MudCardContent>
+                        <MudCardActions>
+                            <MudButton Href="chat" Color="Color.Primary" Variant="Variant.Text">
+                                Start Chatting
+                            </MudButton>
+                        </MudCardActions>
+                    </MudCard>
+                </MudItem>
+            </MudGrid>
+        </MudItem>
+
+        <MudItem xs="12" sm="10" md="8">
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
+                <MudText Typo="Typo.body2">
+                    <strong>Supported file types:</strong> PDF (.pdf), Text (.txt)
+                </MudText>
+            </MudAlert>
+        </MudItem>
+    </MudGrid>
+</MudContainer>

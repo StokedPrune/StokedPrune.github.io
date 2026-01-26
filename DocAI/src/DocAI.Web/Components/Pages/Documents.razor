@@ -1,0 +1,318 @@
+@page "/documents"
+
+<PageTitle>Documents - DocAI</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
+    <MudGrid>
+        @* Header *@
+        <MudItem xs="12">
+            <MudPaper Class="pa-4" Elevation="2">
+                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+                    <MudStack>
+                        <MudText Typo="Typo.h5" Color="Color.Primary">
+                            <MudIcon Icon="@Icons.Material.Filled.Folder" Class="mr-2" />
+                            Document Management
+                        </MudText>
+                        <MudText Typo="Typo.body2" Color="Color.Secondary">
+                            Upload and manage your PDF and TXT documents
+                        </MudText>
+                    </MudStack>
+                    <MudButton Variant="Variant.Filled" 
+                               Color="Color.Primary" 
+                               StartIcon="@Icons.Material.Filled.Refresh"
+                               OnClick="@LoadDocuments"
+                               Disabled="@_isLoading">
+                        Refresh
+                    </MudButton>
+                </MudStack>
+            </MudPaper>
+        </MudItem>
+
+        @* Upload area *@
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-4" Elevation="2" Style="min-height: 200px;">
+                <MudText Typo="Typo.h6" Class="mb-4">
+                    <MudIcon Icon="@Icons.Material.Filled.CloudUpload" Class="mr-2" />
+                    Upload Documents
+                </MudText>
+
+                <MudFileUpload T="IReadOnlyList<IBrowserFile>" 
+                               OnFilesChanged="OnFilesChanged"
+                               Accept=".pdf,.txt"
+                               MaximumFileCount="10"
+                               Hidden="false"
+                               InputClass="absolute mud-width-full mud-height-full overflow-hidden z-20"
+                               InputStyle="opacity:0"
+                               @ondragenter="@SetDragClass"
+                               @ondragleave="@ClearDragClass"
+                               @ondragend="@ClearDragClass">
+                    <ActivatorContent>
+                        <MudPaper Class="@($"{_dragClass} pa-8")" Outlined="true" Style="border-style: dashed;">
+                            <MudStack AlignItems="AlignItems.Center" Justify="Justify.Center">
+                                <MudIcon Icon="@Icons.Material.Filled.Upload" Size="Size.Large" Color="Color.Primary" />
+                                <MudText Typo="Typo.body1">
+                                    Drag and drop files here or click to browse
+                                </MudText>
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                    Supported: PDF, TXT (Max 10MB each)
+                                </MudText>
+                            </MudStack>
+                        </MudPaper>
+                    </ActivatorContent>
+                </MudFileUpload>
+
+                @if (_selectedFiles.Count > 0)
+                {
+                    <MudDivider Class="my-4" />
+                    <MudText Typo="Typo.subtitle2" Class="mb-2">Selected files:</MudText>
+                    <MudStack Spacing="1">
+                        @foreach (var file in _selectedFiles)
+                        {
+                            <MudChip T="string" Color="Color.Default" 
+                                     OnClose="@(() => RemoveFile(file))"
+                                     Icon="@GetFileIcon(file.Name)">
+                                @file.Name (@FormatFileSize(file.Size))
+                            </MudChip>
+                        }
+                    </MudStack>
+
+                    <MudButton Class="mt-4" 
+                               Variant="Variant.Filled" 
+                               Color="Color.Primary"
+                               OnClick="@UploadFiles"
+                               Disabled="@_isUploading"
+                               StartIcon="@(_isUploading ? null : Icons.Material.Filled.CloudUpload)"
+                               FullWidth="true">
+                        @if (_isUploading)
+                        {
+                            <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                            <span>Uploading...</span>
+                        }
+                        else
+                        {
+                            <span>Upload @_selectedFiles.Count file(s)</span>
+                        }
+                    </MudButton>
+                }
+
+                @if (_uploadResult is not null)
+                {
+                    <MudDivider Class="my-4" />
+                    @if (_uploadResult.IsSuccessful)
+                    {
+                        <MudAlert Severity="Severity.Success" Dense="true">
+                            Successfully uploaded @_uploadResult.UploadedFiles.Length file(s)
+                        </MudAlert>
+                    }
+                    else
+                    {
+                        <MudAlert Severity="Severity.Error" Dense="true">
+                            @_uploadResult.Error
+                        </MudAlert>
+                    }
+                }
+            </MudPaper>
+        </MudItem>
+
+        @* Documents list *@
+        <MudItem xs="12" md="6">
+            <MudPaper Class="pa-4" Elevation="2" Style="min-height: 200px;">
+                <MudText Typo="Typo.h6" Class="mb-4">
+                    <MudIcon Icon="@Icons.Material.Filled.Description" Class="mr-2" />
+                    Uploaded Documents (@_documents.Count)
+                </MudText>
+
+                @if (_isLoading)
+                {
+                    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                }
+                else if (_documents.Count == 0)
+                {
+                    <MudStack AlignItems="AlignItems.Center" Class="pa-8">
+                        <MudIcon Icon="@Icons.Material.Filled.FolderOpen" Size="Size.Large" Color="Color.Secondary" />
+                        <MudText Typo="Typo.body1" Color="Color.Secondary">No documents uploaded yet</MudText>
+                    </MudStack>
+                }
+                else
+                {
+                    <MudList T="DocumentResponse" Dense="true">
+                        @foreach (var doc in _documents)
+                        {
+                            <MudListItem T="DocumentResponse" Icon="@GetFileIcon(doc.Name)">
+                                <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Style="width: 100%;">
+                                    <MudStack Spacing="0">
+                                        <MudText Typo="Typo.body2">@doc.Name</MudText>
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                            @FormatFileSize(doc.Size) • @doc.LastModified?.ToString("MMM d, yyyy")
+                                        </MudText>
+                                    </MudStack>
+                                    <MudStack Row="true" Spacing="1">
+                                        <MudChip T="string" Size="Size.Small" 
+                                                 Color="@GetStatusColor(doc.Status)"
+                                                 Variant="Variant.Outlined">
+                                            @doc.Status
+                                        </MudChip>
+                                        <MudIconButton Icon="@Icons.Material.Filled.Delete" 
+                                                       Size="Size.Small"
+                                                       Color="Color.Error"
+                                                       OnClick="@(() => DeleteDocument(doc.Name))" />
+                                    </MudStack>
+                                </MudStack>
+                            </MudListItem>
+                        }
+                    </MudList>
+                }
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+</MudContainer>
+
+@code {
+    [Inject] public required IBlobStorageService BlobStorage { get; set; }
+    [Inject] public required ISnackbar Snackbar { get; set; }
+
+    private readonly List<IBrowserFile> _selectedFiles = new();
+    private readonly List<DocumentResponse> _documents = new();
+    private bool _isLoading = false;
+    private bool _isUploading = false;
+    private UploadDocumentsResponse? _uploadResult = null;
+    private string _dragClass = string.Empty;
+    private const string DefaultDragClass = "relative rounded-lg border-2 mud-border-primary";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDocuments();
+    }
+
+    private async Task LoadDocuments()
+    {
+        _isLoading = true;
+        _documents.Clear();
+
+        try
+        {
+            await foreach (var doc in BlobStorage.GetDocumentsAsync())
+            {
+                _documents.Add(doc);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading documents: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void OnFilesChanged(InputFileChangeEventArgs e)
+    {
+        _uploadResult = null;
+        
+        foreach (var file in e.GetMultipleFiles())
+        {
+            var extension = Path.GetExtension(file.Name).ToLowerInvariant();
+            if (extension is ".pdf" or ".txt")
+            {
+                if (!_selectedFiles.Any(f => f.Name == file.Name))
+                {
+                    _selectedFiles.Add(file);
+                }
+            }
+            else
+            {
+                Snackbar.Add($"Unsupported file type: {file.Name}", Severity.Warning);
+            }
+        }
+
+        ClearDragClass();
+    }
+
+    private void RemoveFile(IBrowserFile file)
+    {
+        _selectedFiles.Remove(file);
+    }
+
+    private async Task UploadFiles()
+    {
+        if (_selectedFiles.Count == 0) return;
+
+        _isUploading = true;
+        _uploadResult = null;
+
+        try
+        {
+            _uploadResult = await BlobStorage.UploadFilesAsync(_selectedFiles);
+            
+            if (_uploadResult.IsSuccessful)
+            {
+                Snackbar.Add($"Successfully uploaded {_uploadResult.UploadedFiles.Length} file(s)", Severity.Success);
+                _selectedFiles.Clear();
+                await LoadDocuments();
+            }
+            else
+            {
+                Snackbar.Add(_uploadResult.Error ?? "Upload failed", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            _uploadResult = UploadDocumentsResponse.FromError($"Error: {ex.Message}");
+            Snackbar.Add($"Upload error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isUploading = false;
+        }
+    }
+
+    private async Task DeleteDocument(string fileName)
+    {
+        var success = await BlobStorage.DeleteDocumentAsync(fileName);
+        if (success)
+        {
+            Snackbar.Add($"Deleted {fileName}", Severity.Success);
+            await LoadDocuments();
+        }
+        else
+        {
+            Snackbar.Add($"Failed to delete {fileName}", Severity.Error);
+        }
+    }
+
+    private void SetDragClass() => _dragClass = $"{DefaultDragClass} mud-border-primary";
+    private void ClearDragClass() => _dragClass = DefaultDragClass;
+
+    private static string GetFileIcon(string fileName)
+    {
+        var extension = Path.GetExtension(fileName).ToLowerInvariant();
+        return extension switch
+        {
+            ".pdf" => Icons.Material.Filled.PictureAsPdf,
+            ".txt" => Icons.Material.Filled.TextSnippet,
+            _ => Icons.Material.Filled.InsertDriveFile
+        };
+    }
+
+    private static string FormatFileSize(long bytes)
+    {
+        string[] sizes = { "B", "KB", "MB", "GB" };
+        int order = 0;
+        double size = bytes;
+        while (size >= 1024 && order < sizes.Length - 1)
+        {
+            order++;
+            size /= 1024;
+        }
+        return $"{size:0.##} {sizes[order]}";
+    }
+
+    private static Color GetStatusColor(DocumentProcessingStatus status) => status switch
+    {
+        DocumentProcessingStatus.Processed => Color.Success,
+        DocumentProcessingStatus.Processing => Color.Info,
+        DocumentProcessingStatus.Failed => Color.Error,
+        _ => Color.Default
+    };
+}
