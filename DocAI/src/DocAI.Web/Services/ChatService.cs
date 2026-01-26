@@ -12,8 +12,11 @@ using Microsoft.SemanticKernel.Embeddings;
 
 namespace DocAI.Web.Services;
 
-#pragma warning disable SKEXP0010 // Experimental API
-#pragma warning disable SKEXP0001 // Experimental API
+// Note: These experimental API warnings are suppressed because the Semantic Kernel
+// embedding and related APIs are still in preview. These APIs may change in future
+// versions of Semantic Kernel. Monitor SK releases for stable API availability.
+#pragma warning disable SKEXP0010 // Experimental API - AzureOpenAI connector
+#pragma warning disable SKEXP0001 // Experimental API - Text embedding generation
 
 /// <summary>
 /// Chat service implementing the Read-Retrieve-Read pattern for RAG-based Q&A.
@@ -213,10 +216,12 @@ public class ChatService : IChatService
             var thoughts = responseObject.GetProperty("thoughts").GetString() ?? "";
             return (answer, thoughts);
         }
-        catch (JsonException)
+        catch (JsonException ex)
         {
-            // If JSON parsing fails, return the raw response
-            return (responseJson, "Unable to parse structured response.");
+            // If JSON parsing fails, log the error and return the raw response
+            _logger.LogWarning(ex, "Failed to parse structured response. Raw content: {Content}", 
+                responseJson.Length > 500 ? responseJson[..500] + "..." : responseJson);
+            return (responseJson, $"Response parsing failed: {ex.Message}");
         }
     }
 
