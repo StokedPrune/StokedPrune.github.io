@@ -1,0 +1,266 @@
+@page "/chat"
+
+<PageTitle>Chat - DocAI</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Large" Class="mt-4">
+    <MudGrid Justify="Justify.Center">
+        <MudItem xs="12">
+            <MudPaper Class="pa-4" Elevation="2">
+                <MudText Typo="Typo.h5" Color="Color.Primary">
+                    <MudIcon Icon="@Icons.Material.Filled.Chat" Class="mr-2" />
+                    Chat with your Documents
+                </MudText>
+                <MudText Typo="Typo.body2" Color="Color.Secondary">
+                    Ask questions about your uploaded documents
+                </MudText>
+            </MudPaper>
+        </MudItem>
+
+        @* Chat history *@
+        <MudItem xs="12" Style="max-height: 60vh; overflow-y: auto;">
+            @if (_chatHistory.Count == 0)
+            {
+                <MudPaper Class="pa-8" Elevation="0">
+                    <MudStack AlignItems="AlignItems.Center" Spacing="4">
+                        <MudIcon Icon="@Icons.Material.Filled.QuestionAnswer" Size="Size.Large" Color="Color.Secondary" />
+                        <MudText Typo="Typo.h6" Color="Color.Secondary">Start a conversation</MudText>
+                        <MudText Typo="Typo.body2" Align="Align.Center">
+                            Ask a question about your uploaded documents
+                        </MudText>
+                        <MudDivider Class="my-4" FlexItem="true" />
+                        <MudText Typo="Typo.body2" Color="Color.Primary">Example questions:</MudText>
+                        <MudStack Spacing="2">
+                            @foreach (var example in _exampleQuestions)
+                            {
+                                <MudButton Variant="Variant.Outlined" Color="Color.Primary" 
+                                           OnClick="@(() => AskQuestion(example))"
+                                           Size="Size.Small">
+                                    @example
+                                </MudButton>
+                            }
+                        </MudStack>
+                    </MudStack>
+                </MudPaper>
+            }
+            else
+            {
+                <MudStack Spacing="4">
+                    @foreach (var exchange in _chatHistory)
+                    {
+                        @* User message *@
+                        <MudPaper Class="pa-4 ml-auto" Elevation="2" Style="max-width: 80%; background-color: var(--mud-palette-primary-lighten);">
+                            <MudStack Row="true" AlignItems="AlignItems.Start" Spacing="2">
+                                <MudIcon Icon="@Icons.Material.Filled.Person" Size="Size.Small" />
+                                <MudText Typo="Typo.body1">@exchange.Question</MudText>
+                            </MudStack>
+                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mt-1">
+                                @exchange.AskedAt.ToString("h:mm tt")
+                            </MudText>
+                        </MudPaper>
+
+                        @* AI response *@
+                        @if (exchange.Response is null)
+                        {
+                            <MudPaper Class="pa-4" Elevation="2" Style="max-width: 80%;">
+                                <MudProgressCircular Color="Color.Primary" Size="Size.Small" Indeterminate="true" />
+                                <MudText Typo="Typo.body2" Class="ml-2">Thinking...</MudText>
+                            </MudPaper>
+                        }
+                        else if (exchange.Response.Error is not null)
+                        {
+                            <MudAlert Severity="Severity.Error" Variant="Variant.Outlined">
+                                @exchange.Response.Error
+                            </MudAlert>
+                        }
+                        else
+                        {
+                            <MudPaper Class="pa-4" Elevation="2" Style="max-width: 80%;">
+                                <MudStack Row="true" AlignItems="AlignItems.Start" Spacing="2">
+                                    <MudIcon Icon="@Icons.Material.Filled.AutoAwesome" Size="Size.Small" Color="Color.Primary" />
+                                    <MudText Typo="Typo.body1">
+                                        @((MarkupString)FormatAnswer(exchange.Response.Choices[0].Message.Content))
+                                    </MudText>
+                                </MudStack>
+
+                                @* Supporting content *@
+                                @if (exchange.Response.Choices[0].Context.DataPointsContent.Length > 0)
+                                {
+                                    <MudExpansionPanels Class="mt-4">
+                                        <MudExpansionPanel Text="Sources" Icon="@Icons.Material.Filled.Source">
+                                            @foreach (var source in exchange.Response.Choices[0].Context.DataPointsContent)
+                                            {
+                                                <MudCard Class="mb-2" Elevation="0" Outlined="true">
+                                                    <MudCardContent>
+                                                        <MudText Typo="Typo.subtitle2" Color="Color.Primary">@source.Title</MudText>
+                                                        <MudText Typo="Typo.caption">@source.Content.Substring(0, Math.Min(200, source.Content.Length))...</MudText>
+                                                    </MudCardContent>
+                                                </MudCard>
+                                            }
+                                        </MudExpansionPanel>
+                                    </MudExpansionPanels>
+                                }
+
+                                @* Follow-up questions *@
+                                @if (exchange.Response.Choices[0].Context.FollowupQuestions.Length > 0)
+                                {
+                                    <MudStack Row="true" Wrap="Wrap.Wrap" Class="mt-4" Spacing="2">
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mr-2">Follow-up:</MudText>
+                                        @foreach (var followup in exchange.Response.Choices[0].Context.FollowupQuestions)
+                                        {
+                                            <MudChip T="string" Color="Color.Primary" Variant="Variant.Outlined" 
+                                                     Size="Size.Small" OnClick="@(() => AskQuestion(followup))">
+                                                @followup
+                                            </MudChip>
+                                        }
+                                    </MudStack>
+                                }
+                            </MudPaper>
+                        }
+                    }
+                </MudStack>
+            }
+        </MudItem>
+
+        @* Input area *@
+        <MudItem xs="12">
+            <MudPaper Class="pa-4" Elevation="2">
+                <MudGrid>
+                    <MudItem xs="12" md="10">
+                        <MudTextField @bind-Value="_currentQuestion" 
+                                      Label="Ask a question" 
+                                      Variant="Variant.Outlined"
+                                      Placeholder="Enter your question about the documents..."
+                                      Immediate="true"
+                                      OnKeyDown="@HandleKeyDown"
+                                      Disabled="@_isProcessing"
+                                      HelperText="Press Enter to send" />
+                    </MudItem>
+                    <MudItem xs="12" md="2" Class="d-flex align-center">
+                        <MudStack Row="true" Spacing="2" Class="w-100">
+                            <MudButton Variant="Variant.Filled" 
+                                       Color="Color.Primary" 
+                                       OnClick="@SendMessage"
+                                       Disabled="@(string.IsNullOrWhiteSpace(_currentQuestion) || _isProcessing)"
+                                       StartIcon="@Icons.Material.Filled.Send"
+                                       FullWidth="true">
+                                Send
+                            </MudButton>
+                            <MudTooltip Text="Clear chat">
+                                <MudIconButton Icon="@Icons.Material.Filled.DeleteForever" 
+                                               Color="Color.Error"
+                                               OnClick="@ClearChat"
+                                               Disabled="@(_chatHistory.Count == 0 || _isProcessing)" />
+                            </MudTooltip>
+                        </MudStack>
+                    </MudItem>
+                </MudGrid>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+</MudContainer>
+
+@code {
+    [Inject] public required IChatService ChatService { get; set; }
+
+    private readonly List<ChatExchange> _chatHistory = new();
+    private string _currentQuestion = string.Empty;
+    private bool _isProcessing = false;
+
+    private readonly string[] _exampleQuestions = new[]
+    {
+        "What are the main topics covered in my documents?",
+        "Can you summarize the key points?",
+        "What conclusions or recommendations are made?"
+    };
+
+    private record ChatExchange(string Question, DateTime AskedAt, ChatAppResponseOrError? Response);
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !e.ShiftKey && !string.IsNullOrWhiteSpace(_currentQuestion))
+        {
+            await SendMessage();
+        }
+    }
+
+    private Task AskQuestion(string question)
+    {
+        _currentQuestion = question;
+        return SendMessage();
+    }
+
+    private async Task SendMessage()
+    {
+        if (string.IsNullOrWhiteSpace(_currentQuestion) || _isProcessing)
+            return;
+
+        _isProcessing = true;
+        var question = _currentQuestion;
+        _currentQuestion = string.Empty;
+
+        // Add placeholder for response
+        var exchange = new ChatExchange(question, DateTime.Now, null);
+        _chatHistory.Add(exchange);
+
+        try
+        {
+            // Build message history
+            var history = _chatHistory
+                .Where(x => x.Response?.Choices is { Length: > 0 })
+                .SelectMany(x => new[]
+                {
+                    new ChatMessage("user", x.Question),
+                    new ChatMessage("assistant", x.Response!.Choices[0].Message.Content)
+                })
+                .Append(new ChatMessage("user", question))
+                .ToArray();
+
+            var overrides = new RequestOverrides
+            {
+                SuggestFollowupQuestions = true,
+                Top = 3
+            };
+
+            var response = await ChatService.ChatAsync(history, overrides);
+
+            // Update the exchange with the response
+            var index = _chatHistory.IndexOf(exchange);
+            _chatHistory[index] = exchange with { Response = response };
+        }
+        catch (Exception ex)
+        {
+            var errorResponse = new ChatAppResponseOrError([])
+            {
+                Error = $"Error: {ex.Message}"
+            };
+            var index = _chatHistory.IndexOf(exchange);
+            _chatHistory[index] = exchange with { Response = errorResponse };
+        }
+        finally
+        {
+            _isProcessing = false;
+        }
+    }
+
+    private void ClearChat()
+    {
+        _chatHistory.Clear();
+        _currentQuestion = string.Empty;
+    }
+
+    private string FormatAnswer(string answer)
+    {
+        // Convert markdown-style links to HTML and handle follow-up question markers
+        var formatted = answer
+            .Replace("<<", "<em style='color: var(--mud-palette-primary);'>")
+            .Replace(">>", "</em>");
+        
+        // Simple markdown-like formatting
+        formatted = System.Text.RegularExpressions.Regex.Replace(
+            formatted, 
+            @"\[([^\]]+)\]", 
+            "<strong>[$1]</strong>");
+
+        return formatted;
+    }
+}
